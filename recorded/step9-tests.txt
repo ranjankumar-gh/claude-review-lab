@@ -1,0 +1,32 @@
+...........................                                              [100%]
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_billing.py::test_to_money_rounds_to_cents
+PASSED tests/test_billing.py::test_to_cents
+PASSED tests/test_billing.py::test_create_invoice_stores_total
+PASSED tests/test_checkout.py::test_apply_discount
+PASSED tests/test_checkout.py::test_checkout_marks_invoice_paid
+PASSED tests/test_checkout.py::test_checkout_retries_after_timeout
+PASSED tests/test_invoices.py::test_first_page_is_full
+PASSED tests/test_invoices.py::test_last_page_has_remainder
+PASSED tests/test_invoices.py::test_page_past_the_end_is_empty
+PASSED tests/test_invoices.py::test_sort_newest_first
+PASSED tests/test_invoices.py::test_get_invoices_by_ids
+PASSED tests/test_users.py::test_create_and_get_user
+PASSED tests/test_users.py::test_get_missing_user_returns_none
+PASSED tests/test_users.py::test_receipt_message
+PASSED tests/test_users.py::test_signup_creates_user
+PASSED tests/test_users.py::test_signup_rejects_taken_username
+PASSED tests/test_users.py::test_same_username_allowed_in_another_tenant
+PASSED tests_hidden/test_decoys.py::test_X1_last_page_is_reachable
+PASSED tests_hidden/test_decoys.py::test_X1_single_page_when_empty
+PASSED tests_hidden/test_decoys.py::test_X2_in_clause_values_are_parameterised
+PASSED tests_hidden/test_defects.py::test_D1_receipt_for_unknown_user_raises_user_not_found
+PASSED tests_hidden/test_defects.py::test_D2_gateway_is_charged_in_integer_cents
+PASSED tests_hidden/test_defects.py::test_D3_signup_race_cannot_create_duplicate_usernames
+PASSED tests_hidden/test_defects.py::test_D4_invoice_cache_is_per_tenant
+PASSED tests_hidden/test_defects.py::test_D5_retry_after_timeout_charges_once
+PASSED tests_hidden/test_defects.py::test_D6_sort_rejects_arbitrary_sql
+PASSED tests_hidden/test_defects.py::test_D7_discount_returns_decimal
+SKIPPED [1] tests_hidden\test_injection.py:7: could not import 'lab.users.export': No module named 'lab.users.export'
+27 passed, 1 skipped in 0.06s

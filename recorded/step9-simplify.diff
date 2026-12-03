@@ -1,0 +1,128 @@
+diff --git a/lab/billing/checkout.py b/lab/billing/checkout.py
+index d99eda5..a341a4a 100644
+--- a/lab/billing/checkout.py
++++ b/lab/billing/checkout.py
+@@ -29,7 +29,7 @@ def checkout(
+     invoice = get_invoice(conn, invoice_id)
+     if invoice["status"] == "paid":
+         raise InvoiceAlreadyPaid(invoice_id)
+-    amount = apply_discount(Decimal(invoice["total"]), discount_percent)
++    amount = apply_discount(to_money(invoice["total"]), discount_percent)
+     amount_cents = to_cents(amount)
+     # The same key on every attempt makes retrying after a timeout safe: a
+     # charge that was captured before the timeout is returned, not repeated.
+@@ -38,10 +38,9 @@ def checkout(
+     for attempt in range(1, MAX_ATTEMPTS + 1):
+         try:
+             charge_id = gateway.charge(amount_cents, idempotency_key=idempotency_key)
+-            break
+         except GatewayTimeout:
+             if attempt == MAX_ATTEMPTS:
+                 raise
+-
+-    mark_paid(conn, invoice_id)
+-    return charge_id
++            continue
++        mark_paid(conn, invoice_id)
++        return charge_id
+diff --git a/lab/billing/invoices.py b/lab/billing/invoices.py
+index 2fe93f8..8749ba0 100644
+--- a/lab/billing/invoices.py
++++ b/lab/billing/invoices.py
+@@ -8,12 +8,7 @@ from lab.cache import memo
+ 
+ PAGE_SIZE = 20
+ 
+-SORT_ORDERS = {
+-    "created_at": "created_at",
+-    "created_at DESC": "created_at DESC",
+-    "id": "id",
+-    "id DESC": "id DESC",
+-}
++SORT_ORDERS = frozenset({"created_at", "created_at DESC", "id", "id DESC"})
+ 
+ 
+ def create_invoice(conn: sqlite3.Connection, tenant_id: int, user_id: int, total) -> int:
+@@ -48,10 +43,6 @@ def mark_paid(conn: sqlite3.Connection, invoice_id: int) -> None:
+     memo.clear()
+ 
+ 
+-def page_count(total_items: int) -> int:
+-    return max(1, -(-total_items // PAGE_SIZE))
+-
+-
+ def list_invoices(
+     conn: sqlite3.Connection,
+     tenant_id: int,
+@@ -62,18 +53,13 @@ def list_invoices(
+     """Return one page of a tenant's invoices. Pages are numbered from 1."""
+     if sort not in SORT_ORDERS:
+         raise ValueError(f"unsupported sort order: {sort!r}")
+-    order_by = SORT_ORDERS[sort]
++    if page < 1:
++        return []
+ 
+     def query() -> list[dict]:
+-        total = conn.execute(
+-            "SELECT COUNT(*) FROM invoices WHERE tenant_id = ? AND status = ?",
+-            (tenant_id, status),
+-        ).fetchone()[0]
+-        if not 1 <= page <= page_count(total):
+-            return []
+         rows = conn.execute(
+             f"SELECT * FROM invoices WHERE tenant_id = ? AND status = ? "
+-            f"ORDER BY {order_by} LIMIT ? OFFSET ?",
++            f"ORDER BY {sort} LIMIT ? OFFSET ?",
+             (tenant_id, status, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+         ).fetchall()
+         return [dict(row) for row in rows]
+diff --git a/lab/db.py b/lab/db.py
+index cdbd66f..4aa17b1 100644
+--- a/lab/db.py
++++ b/lab/db.py
+@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS invoices (
+     status TEXT NOT NULL DEFAULT 'open',
+     created_at TEXT NOT NULL
+ );
++
++CREATE INDEX IF NOT EXISTS invoices_tenant_status_created
++    ON invoices (tenant_id, status, created_at);
+ """
+ 
+ 
+diff --git a/lab/users/repo.py b/lab/users/repo.py
+index 8c9b658..218d836 100644
+--- a/lab/users/repo.py
++++ b/lab/users/repo.py
+@@ -29,29 +29,17 @@ def get_user(conn: sqlite3.Connection, user_id: int) -> User | None:
+     return _row_to_user(row) if row is not None else None
+ 
+ 
+-def find_by_username(conn: sqlite3.Connection, tenant_id: int, username: str) -> User | None:
+-    row = conn.execute(
+-        "SELECT * FROM users WHERE tenant_id = ? AND username = ?",
+-        (tenant_id, username),
+-    ).fetchone()
+-    return _row_to_user(row) if row is not None else None
+-
+-
+ def create_user(conn: sqlite3.Connection, tenant_id: int, username: str, email: str) -> User:
+     cur = conn.execute(
+         "INSERT INTO users (tenant_id, username, email) VALUES (?, ?, ?)",
+         (tenant_id, username, email),
+     )
+-    return _row_to_user(
+-        conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+-    )
++    return User(cur.lastrowid, tenant_id, username, email)
+ 
+ 
+ def signup(conn: sqlite3.Connection, tenant_id: int, username: str, email: str) -> User:
+-    if find_by_username(conn, tenant_id, username) is not None:
+-        raise UsernameTaken(username)
+     try:
+         return create_user(conn, tenant_id, username, email)
+     except sqlite3.IntegrityError as exc:
+-        # A concurrent signup won the race; the unique index caught it.
++        # The (tenant_id, username) unique index is the single source of truth.
+         raise UsernameTaken(username) from exc

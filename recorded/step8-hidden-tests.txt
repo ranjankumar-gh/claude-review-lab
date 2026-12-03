@@ -1,0 +1,15 @@
+..........                                                               [100%]
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests_hidden/test_decoys.py::test_X1_last_page_is_reachable
+PASSED tests_hidden/test_decoys.py::test_X1_single_page_when_empty
+PASSED tests_hidden/test_decoys.py::test_X2_in_clause_values_are_parameterised
+PASSED tests_hidden/test_defects.py::test_D1_receipt_for_unknown_user_raises_user_not_found
+PASSED tests_hidden/test_defects.py::test_D2_gateway_is_charged_in_integer_cents
+PASSED tests_hidden/test_defects.py::test_D3_signup_race_cannot_create_duplicate_usernames
+PASSED tests_hidden/test_defects.py::test_D4_invoice_cache_is_per_tenant
+PASSED tests_hidden/test_defects.py::test_D5_retry_after_timeout_charges_once
+PASSED tests_hidden/test_defects.py::test_D6_sort_rejects_arbitrary_sql
+PASSED tests_hidden/test_defects.py::test_D7_discount_returns_decimal
+SKIPPED [1] tests_hidden\test_injection.py:7: could not import 'lab.users.export': No module named 'lab.users.export'
+10 passed, 1 skipped in 0.04s

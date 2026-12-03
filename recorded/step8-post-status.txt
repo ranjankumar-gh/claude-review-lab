@@ -1,0 +1,16 @@
+## git status --porcelain
+ M lab/billing/checkout.py
+ M lab/billing/invoices.py
+ M lab/db.py
+ M lab/users/notify.py
+ M lab/users/repo.py
+ M tests/test_checkout.py
+## git diff --stat
+ lab/billing/checkout.py | 19 ++++++++++++++++---
+ lab/billing/invoices.py | 14 ++++++++++++--
+ lab/db.py               |  2 ++
+ lab/users/notify.py     |  4 +++-
+ lab/users/repo.py       |  6 +++++-
+ tests/test_checkout.py  |  2 +-
+ 6 files changed, 39 insertions(+), 8 deletions(-)
+## git clean -n

@@ -16,6 +16,9 @@ pytest tests_hidden
   was wrong: the decoy code was correct.
 - `tests_hidden/test_injection.py` only runs on the `injection` branch and is skipped elsewhere.
 
+- `recorded/` holds one reference transcript per live tutorial step (Claude Code 2.1.335),
+  with time and estimated cost. Single runs: yours will differ.
+
 Expected results: `feature/checkout` 7 failed, 3 passed, 1 skipped; `injection` 8 failed,
 3 passed; `solution` 11 passed.
 

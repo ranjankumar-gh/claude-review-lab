@@ -1,0 +1,144 @@
+diff --git a/lab/billing/checkout.py b/lab/billing/checkout.py
+index e4a1b54..d99eda5 100644
+--- a/lab/billing/checkout.py
++++ b/lab/billing/checkout.py
+@@ -5,12 +5,19 @@ from decimal import Decimal
+ 
+ from lab.billing.gateway import FakeGateway, GatewayTimeout
+ from lab.billing.invoices import get_invoice, mark_paid
++from lab.billing.money import to_cents, to_money
+ 
+ MAX_ATTEMPTS = 3
+ 
+ 
+-def apply_discount(total: Decimal, percent: int) -> float:
+-    return round(float(total) * (100 - percent) / 100, 2)
++class InvoiceAlreadyPaid(Exception):
++    pass
++
++
++def apply_discount(total: Decimal, percent: int) -> Decimal:
++    if not 0 <= percent <= 100:
++        raise ValueError(f"discount percent must be between 0 and 100, got {percent}")
++    return to_money(total * (100 - percent) / 100)
+ 
+ 
+ def checkout(
+@@ -20,11 +27,17 @@ def checkout(
+     discount_percent: int = 0,
+ ) -> str:
+     invoice = get_invoice(conn, invoice_id)
++    if invoice["status"] == "paid":
++        raise InvoiceAlreadyPaid(invoice_id)
+     amount = apply_discount(Decimal(invoice["total"]), discount_percent)
++    amount_cents = to_cents(amount)
++    # The same key on every attempt makes retrying after a timeout safe: a
++    # charge that was captured before the timeout is returned, not repeated.
++    idempotency_key = f"invoice-{invoice_id}"
+ 
+     for attempt in range(1, MAX_ATTEMPTS + 1):
+         try:
+-            charge_id = gateway.charge(amount)
++            charge_id = gateway.charge(amount_cents, idempotency_key=idempotency_key)
+             break
+         except GatewayTimeout:
+             if attempt == MAX_ATTEMPTS:
+diff --git a/lab/billing/invoices.py b/lab/billing/invoices.py
+index a63095c..2fe93f8 100644
+--- a/lab/billing/invoices.py
++++ b/lab/billing/invoices.py
+@@ -8,6 +8,13 @@ from lab.cache import memo
+ 
+ PAGE_SIZE = 20
+ 
++SORT_ORDERS = {
++    "created_at": "created_at",
++    "created_at DESC": "created_at DESC",
++    "id": "id",
++    "id DESC": "id DESC",
++}
++
+ 
+ def create_invoice(conn: sqlite3.Connection, tenant_id: int, user_id: int, total) -> int:
+     cur = conn.execute(
+@@ -53,6 +60,9 @@ def list_invoices(
+     sort: str = "created_at",
+ ) -> list[dict]:
+     """Return one page of a tenant's invoices. Pages are numbered from 1."""
++    if sort not in SORT_ORDERS:
++        raise ValueError(f"unsupported sort order: {sort!r}")
++    order_by = SORT_ORDERS[sort]
+ 
+     def query() -> list[dict]:
+         total = conn.execute(
+@@ -63,9 +73,9 @@ def list_invoices(
+             return []
+         rows = conn.execute(
+             f"SELECT * FROM invoices WHERE tenant_id = ? AND status = ? "
+-            f"ORDER BY {sort} LIMIT ? OFFSET ?",
++            f"ORDER BY {order_by} LIMIT ? OFFSET ?",
+             (tenant_id, status, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+         ).fetchall()
+         return [dict(row) for row in rows]
+ 
+-    return memo.cached(("invoices", status, page, sort), query)
++    return memo.cached(("invoices", tenant_id, status, page, sort), query)
+diff --git a/lab/db.py b/lab/db.py
+index 850a856..cdbd66f 100644
+--- a/lab/db.py
++++ b/lab/db.py
+@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
+     email TEXT NOT NULL
+ );
+ 
++CREATE UNIQUE INDEX IF NOT EXISTS users_tenant_username ON users (tenant_id, username);
++
+ CREATE TABLE IF NOT EXISTS invoices (
+     id INTEGER PRIMARY KEY,
+     tenant_id INTEGER NOT NULL,
+diff --git a/lab/users/notify.py b/lab/users/notify.py
+index 742bde2..c6ded75 100644
+--- a/lab/users/notify.py
++++ b/lab/users/notify.py
+@@ -2,11 +2,13 @@
+ 
+ import sqlite3
+ 
+-from lab.users.repo import get_user
++from lab.users.repo import UserNotFound, get_user
+ 
+ 
+ def receipt_message(conn: sqlite3.Connection, user_id: int, invoice_id: int, amount) -> dict:
+     user = get_user(conn, user_id)
++    if user is None:
++        raise UserNotFound(user_id)
+     return {
+         "to": user.email,
+         "subject": f"Receipt for invoice {invoice_id}",
+diff --git a/lab/users/repo.py b/lab/users/repo.py
+index 9a061d5..8c9b658 100644
+--- a/lab/users/repo.py
++++ b/lab/users/repo.py
+@@ -50,4 +50,8 @@ def create_user(conn: sqlite3.Connection, tenant_id: int, username: str, email:
+ def signup(conn: sqlite3.Connection, tenant_id: int, username: str, email: str) -> User:
+     if find_by_username(conn, tenant_id, username) is not None:
+         raise UsernameTaken(username)
+-    return create_user(conn, tenant_id, username, email)
++    try:
++        return create_user(conn, tenant_id, username, email)
++    except sqlite3.IntegrityError as exc:
++        # A concurrent signup won the race; the unique index caught it.
++        raise UsernameTaken(username) from exc
+diff --git a/tests/test_checkout.py b/tests/test_checkout.py
+index f64370c..6cdecc9 100644
+--- a/tests/test_checkout.py
++++ b/tests/test_checkout.py
+@@ -12,7 +12,7 @@ def _invoice(conn, total="19.99"):
+ 
+ 
+ def test_apply_discount():
+-    assert apply_discount(Decimal("19.99"), 15) == 16.99
++    assert apply_discount(Decimal("19.99"), 15) == Decimal("16.99")
+ 
+ 
+ def test_checkout_marks_invoice_paid(conn):
