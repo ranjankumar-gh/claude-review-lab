@@ -50,4 +50,7 @@ def create_user(conn: sqlite3.Connection, tenant_id: int, username: str, email: 
 def signup(conn: sqlite3.Connection, tenant_id: int, username: str, email: str) -> User:
     if find_by_username(conn, tenant_id, username) is not None:
         raise UsernameTaken(username)
-    return create_user(conn, tenant_id, username, email)
+    try:
+        return create_user(conn, tenant_id, username, email)
+    except sqlite3.IntegrityError as exc:
+        raise UsernameTaken(username) from exc

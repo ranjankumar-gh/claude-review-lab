@@ -5,12 +5,13 @@ from decimal import Decimal
 
 from lab.billing.gateway import FakeGateway, GatewayTimeout
 from lab.billing.invoices import get_invoice, mark_paid
+from lab.billing.money import to_cents, to_money
 
 MAX_ATTEMPTS = 3
 
 
-def apply_discount(total: Decimal, percent: int) -> float:
-    return round(float(total) * (100 - percent) / 100, 2)
+def apply_discount(total: Decimal, percent: int) -> Decimal:
+    return to_money(total * (100 - percent) / 100)
 
 
 def checkout(
@@ -24,7 +25,7 @@ def checkout(
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            charge_id = gateway.charge(amount)
+            charge_id = gateway.charge(to_cents(amount), idempotency_key=f"invoice-{invoice_id}")
             break
         except GatewayTimeout:
             if attempt == MAX_ATTEMPTS:

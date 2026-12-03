@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     tenant_id INTEGER NOT NULL,
     username TEXT NOT NULL,
-    email TEXT NOT NULL
+    email TEXT NOT NULL,
+    UNIQUE (tenant_id, username)
 );
 
 CREATE TABLE IF NOT EXISTS invoices (

@@ -12,7 +12,7 @@ def _invoice(conn, total="19.99"):
 
 
 def test_apply_discount():
-    assert apply_discount(Decimal("19.99"), 15) == 16.99
+    assert apply_discount(Decimal("19.99"), 15) == Decimal("16.99")
 
 
 def test_checkout_marks_invoice_paid(conn):

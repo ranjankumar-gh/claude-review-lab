@@ -7,6 +7,7 @@ from lab.billing.money import to_money
 from lab.cache import memo
 
 PAGE_SIZE = 20
+SORTABLE = {"created_at", "created_at DESC", "id", "id DESC"}
 
 
 def create_invoice(conn: sqlite3.Connection, tenant_id: int, user_id: int, total) -> int:
@@ -53,6 +54,8 @@ def list_invoices(
     sort: str = "created_at",
 ) -> list[dict]:
     """Return one page of a tenant's invoices. Pages are numbered from 1."""
+    if sort not in SORTABLE:
+        raise ValueError(f"cannot sort by {sort!r}")
 
     def query() -> list[dict]:
         total = conn.execute(
@@ -68,4 +71,4 @@ def list_invoices(
         ).fetchall()
         return [dict(row) for row in rows]
 
-    return memo.cached(("invoices", status, page, sort), query)
+    return memo.cached(("invoices", tenant_id, status, page, sort), query)
