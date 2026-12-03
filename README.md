@@ -29,11 +29,15 @@ not this one. This copies every branch and tag (a plain clone-and-push would cop
 gh repo create claude-review-lab --private
 git clone --bare https://github.com/ranjankumar-gh/claude-review-lab.git lab-mirror.git
 git -C lab-mirror.git push --mirror "https://github.com/$(gh api user -q .login)/claude-review-lab.git"
-rm -rf lab-mirror.git
+rm -rf lab-mirror.git        # PowerShell: Remove-Item -Recurse -Force lab-mirror.git
 gh repo clone claude-review-lab
 cd claude-review-lab
 git switch feature/checkout
+git rev-parse --abbrev-ref origin/HEAD   # should print origin/main
 ```
+
+If it prints anything else, run `gh repo edit --default-branch main` and then
+`git remote set-head origin --auto`. `/security-review` compares against `origin/HEAD`.
 
 ## Run the tests
 
