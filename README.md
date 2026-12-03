@@ -22,15 +22,17 @@ known problems and a hidden test suite. Reading it first turns the exercise into
 
 ## Set it up in your own GitHub account
 
-Work in a copy you own, so pull requests and review comments land on your repo, not this one.
+Work in a private copy you own, so pull requests and review comments land on your repo,
+not this one. This copies every branch and tag (a plain clone-and-push would copy only `main`):
 
 ```bash
-git clone https://github.com/ranjankumar-gh/claude-review-lab.git
+gh repo create claude-review-lab --private
+git clone --bare https://github.com/ranjankumar-gh/claude-review-lab.git lab-mirror.git
+git -C lab-mirror.git push --mirror "https://github.com/$(gh api user -q .login)/claude-review-lab.git"
+rm -rf lab-mirror.git
+gh repo clone claude-review-lab
 cd claude-review-lab
-git remote rename origin upstream
-gh repo create claude-review-lab --private --source . --remote origin
-git push origin --all
-git push origin --tags
+git switch feature/checkout
 ```
 
 ## Run the tests
