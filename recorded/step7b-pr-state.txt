@@ -1,0 +1,25 @@
+State of draft PR #1 after running `/code-review medium --comment 1` twice, captured with
+`gh api repos/<you>/claude-review-lab/pulls/1/{comments,reviews}` on 2026-12-03.
+
+Run 1 (step7-code-review-comment.md) posted at 2026-12-03T07:14Z: 10 comments, 10 reviews.
+Run 2 (step7b-code-review-comment-rerun.md) posted at 2026-12-03T07:52Z: 10 more.
+
+Total inline comments: 20
+Total reviews: 20
+
+Comments per line:
+  3 lab/billing/invoices.py:71
+  2 lab/billing/checkout.py:12
+  2 lab/billing/checkout.py:13
+  2 lab/billing/checkout.py:22
+  2 lab/billing/checkout.py:27
+  2 lab/billing/invoices.py:66
+  2 lab/users/repo.py:27
+  2 lab/users/repo.py:51
+  1 lab/billing/checkout.py:23
+  1 lab/billing/checkout.py:29
+  1 lab/billing/invoices.py:40
+
+The second run did not check for existing comments: eight of the eleven lines now carry
+two or more. Note: run 2 was started from a local checkout of the fix-attempt branch, but
+`--comment 1` reviews the pull request's own diff, so the posting behaviour is unaffected.
