@@ -31,8 +31,9 @@ def test_D2_gateway_is_charged_in_integer_cents(conn):
 
 
 def test_D3_signup_race_cannot_create_duplicate_usernames(conn, monkeypatch):
-    # Simulate two requests that both passed the existence check before either inserted.
-    monkeypatch.setattr(repo, "find_by_username", lambda *args: None)
+    # Simulate two requests that both passed any existence check before either inserted.
+    # raising=False: a fix may delete the pre-check entirely and rely on the database.
+    monkeypatch.setattr(repo, "find_by_username", lambda *args: None, raising=False)
     repo.signup(conn, 1, "ben", "ben@example.com")
     with pytest.raises(repo.UsernameTaken):
         repo.signup(conn, 1, "ben", "other@example.com")
